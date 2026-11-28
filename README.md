@@ -229,7 +229,8 @@ curl -L -o ~/.local/share/piper-voices/en_US-ryan-high.onnx.json \
 
 ### LLM endpoint
 
-An OpenAI-compatible LLM endpoint is required for text normalization. For
+An OpenAI-compatible LLM endpoint is required for text normalization (for
+text-to-speech it can be turned off with `ttsNormalize: false`). For
 speech-to-text it cleans up whisper output (punctuation, filler words, software
 engineering homophones). For text-to-speech it converts markdown into natural
 spoken text.
@@ -343,6 +344,9 @@ ignore it.
 - `ttsEndpoint` _(optional)_ - OpenAI-compatible base URL with `/audio/speech` support. When set, Piper is not used, and `/tts-voice` lists the voices from `<ttsEndpoint>/voices` (the opencode-tts-stt service has that endpoint). The picked voice is remembered and wins over `ttsVoice`
 - `ttsModel` _(optional)_ - model name sent to the API (default `chatterbox-multilingual`)
 - `ttsVoice` _(optional)_ - voice name sent to the API until one is picked with `/tts-voice` (omitted by default). The opencode-tts-stt service maps it to a reference clip, `<name>.wav` for every language or `<name>.en.wav` for English only
+- `ttsAnnounce` _(optional)_ - set to `false` to leave out the "Session: <title>." prefix and the "Ready for your input." line around spoken replies (default `true`)
+- `ttsNormalize` _(optional)_ - set to `false` to speak replies word for word instead of letting the LLM rewrite or summarize them (default `true`). Only markup is removed, without an LLM call: code blocks and tables are left out, markdown markers, backticks and bare URLs are dropped, and link texts stay. Speech then never waits on the LLM endpoint, which only the speech-to-text cleanup still uses
+- `ttsSummary` _(optional)_ - set to `false` to stop asking the model for a spoken summary (default `true`). While spoken replies are on, the session you are viewing gets an instruction entry (OpenCode's experimental session instructions API) that asks the model to end its reply with a short summary in a fenced `tts` code block. Auto TTS speaks only that block, and the TUI hides it (a renderer for the `tts` language; other clients such as the mobile app show it as a code block). A reply without one is spoken in full. The entry is removed when spoken replies go off. `/tts-speak` still reads the whole reply
 
 Playback uses sox `play` on macOS and Linux, and `ffplay` on Windows.
 
@@ -498,7 +502,10 @@ to leave it out.
 ### TTS pipeline
 
 1. When the assistant finishes responding (or on manual trigger), the response
-   text is sent to the LLM for speech normalization
+   text is sent to the LLM for speech normalization (with `ttsNormalize: false`
+   only the markup is removed and the text is spoken as written). In auto mode
+   with `ttsSummary` on, only the reply's closing `tts` summary block goes
+   through this step, when it has one
 2. The LLM decides how to handle it: narrate simple answers, summarize
    code-heavy responses, or briefly notify for confirmations
 3. Piper synthesizes speech locally, piped through sox for playback
