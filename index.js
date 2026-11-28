@@ -45,6 +45,7 @@ import { createClient } from "./lib/llm-client.js";
 import { createLogger } from "./lib/logger.js";
 import { createServiceControl } from "./lib/service.js";
 import { sidebarBridge, voiceStatus } from "./lib/status.js";
+import { SUMMARY_LANGUAGE, hiddenSummaryBlock } from "./lib/spoken-summary.js";
 
 function loadPromptFile(filePath, logger, name) {
   if (!filePath) return null;
@@ -291,6 +292,20 @@ export default Plugin.define({
     const sttCommands = registerSTT(api, kv, complete, prompts, options, logger);
     const ttsCommands = registerTTS(api, kv, complete, prompts, logger, options, service);
 
+    // Spoken summaries arrive as a fenced `tts` block at the end of a reply
+    // (lib/spoken-summary.js); they are only for the ear, so the TUI hides them.
+    let disposeSummaryBlock = null;
+    if (options?.ttsSummary !== false) {
+      try {
+        disposeSummaryBlock = context.markdown.registerCodeBlockRenderer(
+          SUMMARY_LANGUAGE,
+          hiddenSummaryBlock,
+        );
+      } catch (err) {
+        logger.log("plugin", `Hiding spoken summaries failed: ${err.message}`, "warn");
+      }
+    }
+
     const commands = [...sttCommands, ...ttsCommands];
     context.keymap.layer(() => ({
       mode: "global",
@@ -328,6 +343,7 @@ export default Plugin.define({
     return () => {
       disposed = true;
       disposeSidebar?.();
+      disposeSummaryBlock?.();
       if (published && bridge.get() === published) bridge.set(null);
       service?.dispose();
       api.event.dispose();
